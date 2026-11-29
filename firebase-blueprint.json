@@ -1,0 +1,207 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user profile and currently selected business preference.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner." },
+        "displayName": { "type": "string", "description": "User full name." },
+        "email": { "type": "string", "description": "User email address." },
+        "activeBusinessId": { "type": "string", "description": "Last selected business ID." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "displayName", "email", "createdAt", "updatedAt"]
+    },
+    "Business": {
+      "title": "Business",
+      "description": "Tenant business entity owned by a user with role support for future memberships.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "description": "Owner Firebase UID." },
+        "name": { "type": "string", "description": "Business name." },
+        "industry": { "type": "string", "description": "Business category or industry." },
+        "phone": { "type": "string", "description": "Contact phone number." },
+        "currency": { "type": "string", "description": "Display currency label." },
+        "description": { "type": "string", "description": "Short business description." },
+        "role": { "type": "string", "enum": ["OWNER", "MANAGER", "STAFF"], "description": "Membership role." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." }
+      },
+      "required": ["ownerId", "name", "industry", "currency", "role", "createdAt", "updatedAt"]
+    },
+    "Product": {
+      "title": "Product",
+      "description": "Inventory item strictly isolated to a business with decimal string price.",
+      "type": "object",
+      "properties": {
+        "businessId": { "type": "string", "description": "Owning business ID." },
+        "ownerId": { "type": "string", "description": "Owner UID." },
+        "name": { "type": "string", "description": "Product name." },
+        "sku": { "type": "string", "description": "Stock keeping unit code." },
+        "category": { "type": "string", "description": "Product category." },
+        "priceText": { "type": "string", "description": "Exact decimal price string." },
+        "stockQuantity": { "type": "integer", "description": "Available stock count." },
+        "lowStockThreshold": { "type": "integer", "description": "Threshold below which low stock alert triggers." },
+        "description": { "type": "string", "description": "Product description." },
+        "active": { "type": "boolean", "description": "Whether product is active for sale." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." }
+      },
+      "required": ["businessId", "ownerId", "name", "priceText", "stockQuantity", "lowStockThreshold", "active", "createdAt", "updatedAt"]
+    },
+    "Customer": {
+      "title": "Customer",
+      "description": "Business customer record isolated per business.",
+      "type": "object",
+      "properties": {
+        "businessId": { "type": "string", "description": "Owning business ID." },
+        "ownerId": { "type": "string", "description": "Owner UID." },
+        "fullName": { "type": "string", "description": "Customer full name." },
+        "phone": { "type": "string", "description": "Customer phone number." },
+        "email": { "type": "string", "description": "Customer email." },
+        "segment": { "type": "string", "enum": ["VIP", "REGULAR", "NEW", "INACTIVE"], "description": "Customer segment." },
+        "totalSpentText": { "type": "string", "description": "Exact decimal total spent string." },
+        "notes": { "type": "string", "description": "Customer CRM notes." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." }
+      },
+      "required": ["businessId", "ownerId", "fullName", "phone", "segment", "totalSpentText", "createdAt", "updatedAt"]
+    },
+    "Conversation": {
+      "title": "Conversation",
+      "description": "AI assistant conversation thread scoped to a business.",
+      "type": "object",
+      "properties": {
+        "businessId": { "type": "string", "description": "Owning business ID." },
+        "ownerId": { "type": "string", "description": "Owner UID." },
+        "title": { "type": "string", "description": "Conversation title." },
+        "lastMessagePreview": { "type": "string", "description": "Preview of last message." },
+        "messageCount": { "type": "integer", "description": "Total messages in thread." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." }
+      },
+      "required": ["businessId", "ownerId", "title", "lastMessagePreview", "messageCount", "createdAt", "updatedAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Message inside an AI assistant conversation.",
+      "type": "object",
+      "properties": {
+        "businessId": { "type": "string", "description": "Owning business ID." },
+        "conversationId": { "type": "string", "description": "Parent conversation ID." },
+        "ownerId": { "type": "string", "description": "Owner UID." },
+        "role": { "type": "string", "enum": ["USER", "ASSISTANT"], "description": "Message sender role." },
+        "content": { "type": "string", "description": "Message text body." },
+        "toolUsed": { "type": "string", "description": "Authorized backend tool invoked, if any." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." }
+      },
+      "required": ["businessId", "conversationId", "ownerId", "role", "content", "createdAt"]
+    },
+    "GeneratedContent": {
+      "title": "GeneratedContent",
+      "description": "AI-generated promotional or product copy saved for a business.",
+      "type": "object",
+      "properties": {
+        "businessId": { "type": "string", "description": "Owning business ID." },
+        "ownerId": { "type": "string", "description": "Owner UID." },
+        "contentType": { "type": "string", "enum": ["INSTAGRAM", "SMS_COPY", "PRODUCT_DESC", "PROMO_OFFER"], "description": "Marketing content format." },
+        "tone": { "type": "string", "enum": ["PROFESSIONAL", "FRIENDLY", "LUXURY", "URGENT"], "description": "Tone of voice." },
+        "promptSummary": { "type": "string", "description": "User brief summary." },
+        "generatedText": { "type": "string", "description": "Generated Persian marketing copy." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." }
+      },
+      "required": ["businessId", "ownerId", "contentType", "tone", "promptSummary", "generatedText", "createdAt"]
+    },
+    "SmsCampaign": {
+      "title": "SmsCampaign",
+      "description": "SMS marketing campaign with explicit confirmation and provider tracking.",
+      "type": "object",
+      "properties": {
+        "businessId": { "type": "string", "description": "Owning business ID." },
+        "ownerId": { "type": "string", "description": "Owner UID." },
+        "title": { "type": "string", "description": "Campaign title." },
+        "messageBody": { "type": "string", "description": "SMS body content." },
+        "providerName": { "type": "string", "description": "SMS provider adapter name." },
+        "status": { "type": "string", "enum": ["DRAFT", "SENT", "FAILED"], "description": "Campaign dispatch state." },
+        "recipientCount": { "type": "integer", "description": "Targeted recipient count." },
+        "recipientPreview": { "type": "array", "description": "Bounded preview list of recipient labels." },
+        "estimatedCostText": { "type": "string", "description": "Exact decimal estimated cost string." },
+        "deliverySummary": { "type": "string", "description": "Provider delivery report summary." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." }
+      },
+      "required": ["businessId", "ownerId", "title", "messageBody", "providerName", "status", "recipientCount", "recipientPreview", "estimatedCostText", "createdAt", "updatedAt"]
+    },
+    "AiUsageLog": {
+      "title": "AiUsageLog",
+      "description": "Immutable AI usage meter entry per business.",
+      "type": "object",
+      "properties": {
+        "businessId": { "type": "string", "description": "Owning business ID." },
+        "ownerId": { "type": "string", "description": "Owner UID." },
+        "feature": { "type": "string", "enum": ["ASSISTANT_CHAT", "CONTENT_GENERATION", "BUSINESS_INSIGHT"], "description": "AI feature invoked." },
+        "modelName": { "type": "string", "description": "Gemini model name." },
+        "estimatedTokens": { "type": "integer", "description": "Estimated token usage." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." }
+      },
+      "required": ["businessId", "ownerId", "feature", "modelName", "estimatedTokens", "createdAt"]
+    },
+    "ActivityLog": {
+      "title": "ActivityLog",
+      "description": "Immutable audit log entry for sensitive and operational business actions.",
+      "type": "object",
+      "properties": {
+        "businessId": { "type": "string", "description": "Owning business ID." },
+        "ownerId": { "type": "string", "description": "Owner UID." },
+        "actionType": { "type": "string", "description": "Structured action code." },
+        "summary": { "type": "string", "description": "Human-readable Persian summary." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." }
+      },
+      "required": ["businessId", "ownerId", "actionType", "summary", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner profile and active business preference."
+    },
+    "/users/{userId}/businesses/{businessId}": {
+      "schema": { "$ref": "#/entities/Business" },
+      "description": "Multi-tenant businesses owned by the user."
+    },
+    "/users/{userId}/businesses/{businessId}/products/{productId}": {
+      "schema": { "$ref": "#/entities/Product" },
+      "description": "Products isolated to a specific business."
+    },
+    "/users/{userId}/businesses/{businessId}/customers/{customerId}": {
+      "schema": { "$ref": "#/entities/Customer" },
+      "description": "Customers isolated to a specific business."
+    },
+    "/users/{userId}/businesses/{businessId}/conversations/{conversationId}": {
+      "schema": { "$ref": "#/entities/Conversation" },
+      "description": "AI assistant conversations isolated to a specific business."
+    },
+    "/users/{userId}/businesses/{businessId}/conversations/{conversationId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Messages inside a business AI conversation."
+    },
+    "/users/{userId}/businesses/{businessId}/content_generations/{contentId}": {
+      "schema": { "$ref": "#/entities/GeneratedContent" },
+      "description": "Generated AI marketing content isolated to a business."
+    },
+    "/users/{userId}/businesses/{businessId}/sms_campaigns/{campaignId}": {
+      "schema": { "$ref": "#/entities/SmsCampaign" },
+      "description": "SMS campaigns isolated to a business."
+    },
+    "/users/{userId}/businesses/{businessId}/ai_usage_logs/{logId}": {
+      "schema": { "$ref": "#/entities/AiUsageLog" },
+      "description": "AI usage logs isolated to a business."
+    },
+    "/users/{userId}/businesses/{businessId}/activity_logs/{logId}": {
+      "schema": { "$ref": "#/entities/ActivityLog" },
+      "description": "Audit activity logs isolated to a business."
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "دستیار کسب‌وکار",
+  "description": "پلتفرم هوشمند مدیریت چندکسب‌وکاره، محصولات، مشتریان، دستیار هوش مصنوعی Gemini، تولید محتوای تبلیغاتی و مدیریت کمپین‌های پیامکی",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

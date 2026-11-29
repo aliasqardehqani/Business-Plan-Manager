@@ -1,0 +1,16 @@
+<resources>
+    <string name="app_name">دستیار کسب‌وکار</string>
+    <string name="app_subtitle">پلتفرم هوشمند مدیریت چندکسب‌وکاره</string>
+    <string name="sign_in_with_google">ورود با حساب گوگل</string>
+    <string name="sign_out">خروج از حساب کاربری</string>
+    <string name="nav_dashboard">داشبورد</string>
+    <string name="nav_catalog">مدیریت</string>
+    <string name="nav_assistant">دستیار هوش مصنوعی</string>
+    <string name="nav_marketing">بازاریابی</string>
+    <string name="nav_reports">گزارش و حساب</string>
+    <string name="action_retry">تلاش مجدد</string>
+    <string name="action_cancel">انصراف</string>
+    <string name="action_save">ذخیره</string>
+    <string name="action_delete">حذف</string>
+    <string name="action_confirm">تأیید نهایی</string>
+</resources>

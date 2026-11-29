@@ -1,0 +1,381 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- GLOBAL PRIMITIVES ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidDecimalText(val) {
+      return val is string && val.size() >= 1 && val.size() <= 30 && val.matches('^[0-9]+(\\.[0-9]{1,4})?$');
+    }
+
+    function businessExists(userId, businessId) {
+      return exists(/databases/$(database)/documents/users/$(userId)/businesses/$(businessId));
+    }
+
+    function conversationExists(userId, businessId, conversationId) {
+      return exists(/databases/$(database)/documents/users/$(userId)/businesses/$(businessId)/conversations/$(conversationId));
+    }
+
+    // --- ENTITY VALIDATION BLUEPRINTS ---
+
+    function isValidUserProfile(data, userId) {
+      return data.userId is string && data.userId == userId && data.userId == request.auth.uid && data.userId.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100 &&
+             data.email is string && data.email.size() <= 150 &&
+             (!('activeBusinessId' in data) || (data.activeBusinessId is string && data.activeBusinessId.size() <= 128)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidBusiness(data, userId) {
+      return data.ownerId is string && data.ownerId == userId && data.ownerId == request.auth.uid && data.ownerId.size() <= 128 &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 100 &&
+             data.industry is string && data.industry.size() >= 1 && data.industry.size() <= 60 &&
+             (!('phone' in data) || (data.phone is string && data.phone.size() <= 30)) &&
+             data.currency is string && data.currency.size() >= 1 && data.currency.size() <= 20 &&
+             (!('description' in data) || (data.description is string && data.description.size() <= 500)) &&
+             data.role is string && data.role in ['OWNER', 'MANAGER', 'STAFF'] &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidProduct(data, userId, businessId) {
+      return data.ownerId is string && data.ownerId == userId && data.ownerId == request.auth.uid && data.ownerId.size() <= 128 &&
+             data.businessId is string && data.businessId == businessId && data.businessId.size() <= 128 &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+             (!('sku' in data) || (data.sku is string && data.sku.size() <= 40)) &&
+             (!('category' in data) || (data.category is string && data.category.size() <= 60)) &&
+             isValidDecimalText(data.priceText) &&
+             data.stockQuantity is int && data.stockQuantity >= 0 && data.stockQuantity <= 10000000 &&
+             data.lowStockThreshold is int && data.lowStockThreshold >= 0 && data.lowStockThreshold <= 1000000 &&
+             (!('description' in data) || (data.description is string && data.description.size() <= 600)) &&
+             data.active is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidCustomer(data, userId, businessId) {
+      return data.ownerId is string && data.ownerId == userId && data.ownerId == request.auth.uid && data.ownerId.size() <= 128 &&
+             data.businessId is string && data.businessId == businessId && data.businessId.size() <= 128 &&
+             data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 100 &&
+             data.phone is string && data.phone.size() >= 1 && data.phone.size() <= 30 &&
+             (!('email' in data) || (data.email is string && data.email.size() <= 120)) &&
+             data.segment is string && data.segment in ['VIP', 'REGULAR', 'NEW', 'INACTIVE'] &&
+             isValidDecimalText(data.totalSpentText) &&
+             (!('notes' in data) || (data.notes is string && data.notes.size() <= 600)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidConversation(data, userId, businessId) {
+      return data.ownerId is string && data.ownerId == userId && data.ownerId == request.auth.uid && data.ownerId.size() <= 128 &&
+             data.businessId is string && data.businessId == businessId && data.businessId.size() <= 128 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.lastMessagePreview is string && data.lastMessagePreview.size() <= 300 &&
+             data.messageCount is int && data.messageCount >= 0 && data.messageCount <= 10000 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidChatMessage(data, userId, businessId, conversationId) {
+      return data.ownerId is string && data.ownerId == userId && data.ownerId == request.auth.uid && data.ownerId.size() <= 128 &&
+             data.businessId is string && data.businessId == businessId && data.businessId.size() <= 128 &&
+             data.conversationId is string && data.conversationId == conversationId && data.conversationId.size() <= 128 &&
+             data.role is string && data.role in ['USER', 'ASSISTANT'] &&
+             data.content is string && data.content.size() >= 1 && data.content.size() <= 10000 &&
+             (!('toolUsed' in data) || (data.toolUsed is string && data.toolUsed.size() <= 80)) &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidGeneratedContent(data, userId, businessId) {
+      return data.ownerId is string && data.ownerId == userId && data.ownerId == request.auth.uid && data.ownerId.size() <= 128 &&
+             data.businessId is string && data.businessId == businessId && data.businessId.size() <= 128 &&
+             data.contentType is string && data.contentType in ['INSTAGRAM', 'SMS_COPY', 'PRODUCT_DESC', 'PROMO_OFFER'] &&
+             data.tone is string && data.tone in ['PROFESSIONAL', 'FRIENDLY', 'LUXURY', 'URGENT'] &&
+             data.promptSummary is string && data.promptSummary.size() >= 1 && data.promptSummary.size() <= 500 &&
+             data.generatedText is string && data.generatedText.size() >= 1 && data.generatedText.size() <= 8000 &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidSmsCampaign(data, userId, businessId) {
+      return data.ownerId is string && data.ownerId == userId && data.ownerId == request.auth.uid && data.ownerId.size() <= 128 &&
+             data.businessId is string && data.businessId == businessId && data.businessId.size() <= 128 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.messageBody is string && data.messageBody.size() >= 1 && data.messageBody.size() <= 600 &&
+             data.providerName is string && data.providerName.size() >= 1 && data.providerName.size() <= 60 &&
+             data.status is string && data.status in ['DRAFT', 'SENT', 'FAILED'] &&
+             data.recipientCount is int && data.recipientCount >= 0 && data.recipientCount <= 10000 &&
+             data.recipientPreview is list && data.recipientPreview.size() <= 20 &&
+             (data.recipientPreview.size() == 0 || (data.recipientPreview[0] is string && data.recipientPreview[0].size() <= 120)) &&
+             isValidDecimalText(data.estimatedCostText) &&
+             (!('deliverySummary' in data) || (data.deliverySummary is string && data.deliverySummary.size() <= 400)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidAiUsageLog(data, userId, businessId) {
+      return data.ownerId is string && data.ownerId == userId && data.ownerId == request.auth.uid && data.ownerId.size() <= 128 &&
+             data.businessId is string && data.businessId == businessId && data.businessId.size() <= 128 &&
+             data.feature is string && data.feature in ['ASSISTANT_CHAT', 'CONTENT_GENERATION', 'BUSINESS_INSIGHT'] &&
+             data.modelName is string && data.modelName.size() >= 1 && data.modelName.size() <= 60 &&
+             data.estimatedTokens is int && data.estimatedTokens >= 0 && data.estimatedTokens <= 1000000 &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidActivityLog(data, userId, businessId) {
+      return data.ownerId is string && data.ownerId == userId && data.ownerId == request.auth.uid && data.ownerId.size() <= 128 &&
+             data.businessId is string && data.businessId == businessId && data.businessId.size() <= 128 &&
+             data.actionType is string && data.actionType.size() >= 1 && data.actionType.size() <= 60 &&
+             data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 300 &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    // --- USER PROFILE & TENANT TREE ---
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'email', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'email', 'activeBusinessId', 'createdAt', 'updatedAt']) &&
+                       isValidUserProfile(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'activeBusinessId', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      // --- BUSINESSES ---
+      match /businesses/{businessId} {
+        allow get: if isOwner(userId) && isValidId(businessId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(businessId) &&
+                         incoming().keys().hasAll(['ownerId', 'name', 'industry', 'currency', 'role', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['ownerId', 'name', 'industry', 'phone', 'currency', 'description', 'role', 'createdAt', 'updatedAt']) &&
+                         incoming().role == 'OWNER' &&
+                         isValidBusiness(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(businessId) &&
+                         isValidBusiness(incoming(), userId) &&
+                         incoming().ownerId == existing().ownerId &&
+                         incoming().role == existing().role &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['name', 'industry', 'phone', 'currency', 'description', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(businessId);
+
+        // --- PRODUCTS ---
+        match /products/{productId} {
+          allow get: if isOwner(userId) && isValidId(businessId) && isValidId(productId);
+          allow list: if isOwner(userId) && isValidId(businessId);
+
+          allow create: if isOwner(userId) &&
+                           isValidId(businessId) &&
+                           isValidId(productId) &&
+                           incoming().keys().hasAll(['businessId', 'ownerId', 'name', 'priceText', 'stockQuantity', 'lowStockThreshold', 'active', 'createdAt', 'updatedAt']) &&
+                           incoming().keys().hasOnly(['businessId', 'ownerId', 'name', 'sku', 'category', 'priceText', 'stockQuantity', 'lowStockThreshold', 'description', 'active', 'createdAt', 'updatedAt']) &&
+                           isValidProduct(incoming(), userId, businessId) &&
+                           businessExists(userId, businessId);
+
+          allow update: if isOwner(userId) &&
+                           isValidId(businessId) &&
+                           isValidId(productId) &&
+                           isValidProduct(incoming(), userId, businessId) &&
+                           incoming().ownerId == existing().ownerId &&
+                           incoming().businessId == existing().businessId &&
+                           incoming().createdAt == existing().createdAt &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['name', 'sku', 'category', 'priceText', 'stockQuantity', 'lowStockThreshold', 'description', 'active', 'updatedAt']);
+
+          allow delete: if isOwner(userId) && isValidId(businessId) && isValidId(productId);
+        }
+
+        // --- CUSTOMERS ---
+        match /customers/{customerId} {
+          allow get: if isOwner(userId) && isValidId(businessId) && isValidId(customerId);
+          allow list: if isOwner(userId) && isValidId(businessId);
+
+          allow create: if isOwner(userId) &&
+                           isValidId(businessId) &&
+                           isValidId(customerId) &&
+                           incoming().keys().hasAll(['businessId', 'ownerId', 'fullName', 'phone', 'segment', 'totalSpentText', 'createdAt', 'updatedAt']) &&
+                           incoming().keys().hasOnly(['businessId', 'ownerId', 'fullName', 'phone', 'email', 'segment', 'totalSpentText', 'notes', 'createdAt', 'updatedAt']) &&
+                           isValidCustomer(incoming(), userId, businessId) &&
+                           businessExists(userId, businessId);
+
+          allow update: if isOwner(userId) &&
+                           isValidId(businessId) &&
+                           isValidId(customerId) &&
+                           isValidCustomer(incoming(), userId, businessId) &&
+                           incoming().ownerId == existing().ownerId &&
+                           incoming().businessId == existing().businessId &&
+                           incoming().createdAt == existing().createdAt &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'phone', 'email', 'segment', 'totalSpentText', 'notes', 'updatedAt']);
+
+          allow delete: if isOwner(userId) && isValidId(businessId) && isValidId(customerId);
+        }
+
+        // --- AI CONVERSATIONS ---
+        match /conversations/{conversationId} {
+          allow get: if isOwner(userId) && isValidId(businessId) && isValidId(conversationId);
+          allow list: if isOwner(userId) && isValidId(businessId);
+
+          allow create: if isOwner(userId) &&
+                           isValidId(businessId) &&
+                           isValidId(conversationId) &&
+                           incoming().keys().hasAll(['businessId', 'ownerId', 'title', 'lastMessagePreview', 'messageCount', 'createdAt', 'updatedAt']) &&
+                           incoming().keys().hasOnly(['businessId', 'ownerId', 'title', 'lastMessagePreview', 'messageCount', 'createdAt', 'updatedAt']) &&
+                           isValidConversation(incoming(), userId, businessId) &&
+                           businessExists(userId, businessId);
+
+          allow update: if isOwner(userId) &&
+                           isValidId(businessId) &&
+                           isValidId(conversationId) &&
+                           isValidConversation(incoming(), userId, businessId) &&
+                           incoming().ownerId == existing().ownerId &&
+                           incoming().businessId == existing().businessId &&
+                           incoming().createdAt == existing().createdAt &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['title', 'lastMessagePreview', 'messageCount', 'updatedAt']);
+
+          allow delete: if isOwner(userId) && isValidId(businessId) && isValidId(conversationId);
+
+          // --- CHAT MESSAGES (APPEND-ONLY) ---
+          match /messages/{messageId} {
+            allow get: if isOwner(userId) && isValidId(businessId) && isValidId(conversationId) && isValidId(messageId);
+            allow list: if isOwner(userId) && isValidId(businessId) && isValidId(conversationId);
+
+            allow create: if isOwner(userId) &&
+                             isValidId(businessId) &&
+                             isValidId(conversationId) &&
+                             isValidId(messageId) &&
+                             incoming().keys().hasAll(['businessId', 'conversationId', 'ownerId', 'role', 'content', 'createdAt']) &&
+                             incoming().keys().hasOnly(['businessId', 'conversationId', 'ownerId', 'role', 'content', 'toolUsed', 'createdAt']) &&
+                             isValidChatMessage(incoming(), userId, businessId, conversationId) &&
+                             conversationExists(userId, businessId, conversationId);
+
+            allow update: if false;
+            allow delete: if isOwner(userId) && isValidId(businessId) && isValidId(conversationId) && isValidId(messageId);
+          }
+        }
+
+        // --- GENERATED MARKETING CONTENT ---
+        match /content_generations/{contentId} {
+          allow get: if isOwner(userId) && isValidId(businessId) && isValidId(contentId);
+          allow list: if isOwner(userId) && isValidId(businessId);
+
+          allow create: if isOwner(userId) &&
+                           isValidId(businessId) &&
+                           isValidId(contentId) &&
+                           incoming().keys().hasAll(['businessId', 'ownerId', 'contentType', 'tone', 'promptSummary', 'generatedText', 'createdAt']) &&
+                           incoming().keys().hasOnly(['businessId', 'ownerId', 'contentType', 'tone', 'promptSummary', 'generatedText', 'createdAt']) &&
+                           isValidGeneratedContent(incoming(), userId, businessId) &&
+                           businessExists(userId, businessId);
+
+          allow update: if false;
+          allow delete: if isOwner(userId) && isValidId(businessId) && isValidId(contentId);
+        }
+
+        // --- SMS CAMPAIGNS (TERMINAL LOCK ON SENT) ---
+        match /sms_campaigns/{campaignId} {
+          allow get: if isOwner(userId) && isValidId(businessId) && isValidId(campaignId);
+          allow list: if isOwner(userId) && isValidId(businessId);
+
+          allow create: if isOwner(userId) &&
+                           isValidId(businessId) &&
+                           isValidId(campaignId) &&
+                           incoming().keys().hasAll(['businessId', 'ownerId', 'title', 'messageBody', 'providerName', 'status', 'recipientCount', 'recipientPreview', 'estimatedCostText', 'createdAt', 'updatedAt']) &&
+                           incoming().keys().hasOnly(['businessId', 'ownerId', 'title', 'messageBody', 'providerName', 'status', 'recipientCount', 'recipientPreview', 'estimatedCostText', 'deliverySummary', 'createdAt', 'updatedAt']) &&
+                           incoming().status == 'DRAFT' &&
+                           isValidSmsCampaign(incoming(), userId, businessId) &&
+                           businessExists(userId, businessId);
+
+          allow update: if isOwner(userId) &&
+                           isValidId(businessId) &&
+                           isValidId(campaignId) &&
+                           isValidSmsCampaign(incoming(), userId, businessId) &&
+                           existing().status != 'SENT' &&
+                           incoming().ownerId == existing().ownerId &&
+                           incoming().businessId == existing().businessId &&
+                           incoming().createdAt == existing().createdAt &&
+                           (
+                             // Action 1: Edit draft campaign
+                             (existing().status == 'DRAFT' && incoming().status == 'DRAFT' &&
+                              incoming().diff(existing()).affectedKeys().hasOnly(['title', 'messageBody', 'providerName', 'recipientCount', 'recipientPreview', 'estimatedCostText', 'updatedAt'])) ||
+                             // Action 2: Dispatch campaign after explicit user confirmation
+                             (existing().status in ['DRAFT', 'FAILED'] && incoming().status in ['SENT', 'FAILED'] &&
+                              incoming().diff(existing()).affectedKeys().hasOnly(['status', 'deliverySummary', 'providerName', 'updatedAt']))
+                           );
+
+          allow delete: if isOwner(userId) && isValidId(businessId) && isValidId(campaignId) && existing().status != 'SENT';
+        }
+
+        // --- AI USAGE LOGS (IMMUTABLE AUDIT) ---
+        match /ai_usage_logs/{logId} {
+          allow get: if isOwner(userId) && isValidId(businessId) && isValidId(logId);
+          allow list: if isOwner(userId) && isValidId(businessId);
+
+          allow create: if isOwner(userId) &&
+                           isValidId(businessId) &&
+                           isValidId(logId) &&
+                           incoming().keys().hasAll(['businessId', 'ownerId', 'feature', 'modelName', 'estimatedTokens', 'createdAt']) &&
+                           incoming().keys().hasOnly(['businessId', 'ownerId', 'feature', 'modelName', 'estimatedTokens', 'createdAt']) &&
+                           isValidAiUsageLog(incoming(), userId, businessId) &&
+                           businessExists(userId, businessId);
+
+          allow update, delete: if false;
+        }
+
+        // --- ACTIVITY LOGS (IMMUTABLE AUDIT) ---
+        match /activity_logs/{logId} {
+          allow get: if isOwner(userId) && isValidId(businessId) && isValidId(logId);
+          allow list: if isOwner(userId) && isValidId(businessId);
+
+          allow create: if isOwner(userId) &&
+                           isValidId(businessId) &&
+                           isValidId(logId) &&
+                           incoming().keys().hasAll(['businessId', 'ownerId', 'actionType', 'summary', 'createdAt']) &&
+                           incoming().keys().hasOnly(['businessId', 'ownerId', 'actionType', 'summary', 'createdAt']) &&
+                           isValidActivityLog(incoming(), userId, businessId) &&
+                           businessExists(userId, businessId);
+
+          allow update, delete: if false;
+        }
+      }
+    }
+  }
+}
